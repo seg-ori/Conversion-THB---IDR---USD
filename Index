@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f59e0b" />
+  <title>Konversi IDR · THB · USD</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #fff8f1;
+      --card: #ffffff;
+      --accent: #ea7c2a;
+      --accent-soft: #fde8d7;
+      --text: #3b2314;
+      --muted: #8a654d;
+      --border: #f3d7c0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: linear-gradient(180deg, #ffefe2 0%, var(--bg) 55%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 14px 36px rgba(234, 124, 42, 0.12);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.25rem; }
+    .sub { margin: 0 0 18px; color: var(--muted); font-size: 0.875rem; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    .row { display: flex; gap: 8px; }
+    select, input {
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      outline: none;
+    }
+    select { width: 108px; font-weight: 600; }
+    input { flex: 1; width: 100%; font-weight: 600; }
+    .swap {
+      width: 100%;
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      padding: 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      margin: 2px 0 14px;
+    }
+    .result {
+      background: #fff4ea;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .result .big { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+    .meta { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    .btn {
+      width: 100%;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      padding: 12px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Kurs IDR · THB · USD</h1>
+    <p class="sub">Konversi cepat dengan cache lokal untuk homescreen</p>
+
+    <div class="field">
+      <label for="amount">Nominal</label>
+      <div class="row">
+        <select id="from">
+          <option value="IDR">IDR</option>
+          <option value="THB">THB</option>
+          <option value="USD">USD</option>
+        </select>
+        <input id="amount" type="number" step="any" value="100000" />
+      </div>
+    </div>
+
+    <button class="swap" id="swap" type="button">⇅ Tukar Mata Uang</button>
+
+    <div class="field">
+      <label for="to">Ke Mata Uang</label>
+      <div class="row">
+        <select id="to">
+          <option value="THB">THB</option>
+          <option value="IDR">IDR</option>
+          <option value="USD">USD</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="result">
+      <div class="big" id="output">-</div>
+      <div class="meta" id="status">Memuat kurs...</div>
+    </div>
+
+    <button class="btn" id="refresh" type="button">Perbarui Kurs</button>
+  </main>
+
+  <script>
+    const CACHE_KEY = "kurs_idr_thb_usd_v1";
+    const FALLBACK = { base: "USD", rates: { USD: 1, IDR: 16200, THB: 34.5 }, ts: Date.now() };
+    let data = JSON.parse(localStorage.getItem(CACHE_KEY) || "null") || FALLBACK;
+
+    const amountEl = document.getElementById("amount");
+    const fromEl = document.getElementById("from");
+    const toEl = document.getElementById("to");
+    const outEl = document.getElementById("output");
+    const statusEl = document.getElementById("status");
+
+    function convert() {
+      const amt = parseFloat(amountEl.value) || 0;
+      const from = fromEl.value;
+      const to = toEl.value;
+      const rates = data.rates;
+      const inUsd = amt / rates[from];
+      const res = inUsd * rates[to];
+
+      const fmt = new Intl.NumberFormat("id-ID", {
+        maximumFractionDigits: to === "IDR" ? 0 : 2
+      });
+      outEl.textContent = `${fmt.format(res)} ${to}`;
+      const t = new Date(data.ts).toLocaleString("id-ID");
+      statusEl.textContent = `Referensi kurs diperbarui: ${t}`;
+    }
+
+    async function fetchRates() {
+      statusEl.textContent = "Mengambil kurs terbaru...";
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/USD");
+        const json = await res.json();
+        if (json?.rates?.IDR && json?.rates?.THB) {
+          data = {
+            base: "USD",
+            rates: { USD: 1, IDR: json.rates.IDR, THB: json.rates.THB },
+            ts: Date.now()
+          };
+          localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        }
+      } catch (_) {
+        // Pakai cache/fallback jika offline atau diblokir jaringan
+      }
+      convert();
+    }
+
+    document.getElementById("swap").addEventListener("click", () => {
+      const tmp = fromEl.value;
+      fromEl.value = toEl.value;
+      toEl.value = tmp;
+      convert();
+    });
+    document.getElementById("refresh").addEventListener("click", fetchRates);
+    amountEl.addEventListener("input", convert);
+    fromEl.addEventListener("change", convert);
+    toEl.addEventListener("change", convert);
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    convert();
+    fetchRates();
+  </script>
+</body>
+</html>
