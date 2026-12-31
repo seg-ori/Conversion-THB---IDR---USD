@@ -1,0 +1,10 @@
+{
+  "name": "Konversi IDR THB USD",
+  "short_name": "Kurs ID-TH-US",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8f1",
+  "theme_color": "#f59e0b",
+  "icons": []
+}
